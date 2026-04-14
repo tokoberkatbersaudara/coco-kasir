@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoCo Coffee Corner - Kasir Penjualan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/penjualan.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="page">
+    <section class="topbar">
+      <div>
+        <div class="brand-chip">CoCo Coffee Corner</div>
+        <h1>Kasir Penjualan</h1>
+      </div>
+      <div class="topbar-meta">
+        <span class="topbar-date" id="todayLabel">-</span>
+        <span class="topbar-time" id="timeLabel">-</span>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="column-stack">
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Menu Cepat</h2>
+                <p class="panel-subtitle">Klik menu untuk tambah 1 item.</p>
+              </div>
+              <div id="messageBox" class="message"></div>
+            </div>
+
+            <div class="menu-grid" id="menuGrid"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Order Aktif</h2>
+              </div>
+            </div>
+
+            <div class="cart-shell">
+              <div class="cart-header">
+                <span id="cartStatus">Belum ada pesanan.</span>
+              </div>
+
+              <div class="cart-list" id="salesList">
+                <div class="empty-state">
+                  Belum ada item di daftar penjualan. Pilih menu untuk mulai transaksi.
+                </div>
+              </div>
+            </div>
+
+            <div class="footer-actions">
+              <button type="button" id="clearBtn" class="action-btn danger">Clear</button>
+              <button type="button" id="saveBtn" class="action-btn primary">Simpan ke Supabase</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="column-stack">
+        <div class="panel">
+          <div class="panel-inner">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Ringkasan & Open Bill</h2>
+                <p class="panel-subtitle">Cek total, aktifkan open bill, dan lihat bill yang masih terbuka.</p>
+              </div>
+            </div>
+
+            <div class="summary-grid">
+              <div class="summary-card">
+                <span class="summary-label">Total Item</span>
+                <div class="summary-value" id="itemCount">0</div>
+              </div>
+
+              <div class="summary-card">
+                <span class="summary-label">Jenis Menu</span>
+                <div class="summary-value" id="menuCount">0</div>
+              </div>
+
+              <div class="summary-card total-card">
+                <span class="summary-label">Total Bayar</span>
+                <div class="summary-value" id="grandTotal">Rp 0</div>
+              </div>
+            </div>
+
+            <div class="section-stack">
+              <div class="bill-panel">
+                <div class="subcard-head">
+                  <h3 class="subcard-title">Open Bill</h3>
+                  <p class="subcard-note">Aktifkan jika pesanan pelanggan belum langsung dibayar.</p>
+                </div>
+                <div class="bill-panel-body">
+                  <div class="bill-row">
+                    <label class="bill-toggle" for="openBillToggle">
+                      <input type="checkbox" id="openBillToggle" />
+                      <span>Aktifkan Open Bill</span>
+                    </label>
+                    <span class="bill-badge" id="billStatusLabel">Transaksi langsung</span>
+                  </div>
+                  <input
+                    type="text"
+                    id="customerNameInput"
+                    class="bill-input"
+                    placeholder="Nama pelanggan"
+                    autocomplete="off"
+                    disabled
+                  />
+                  <div class="bill-note">Nama pelanggan dipakai untuk menandai bill yang masih terbuka.</div>
+                </div>
+              </div>
+
+              <div class="open-bill-shell">
+                <div class="open-bill-header">
+                  <div>
+                    <h3 class="subcard-title">Open Bill List</h3>
+                    <span class="open-bill-meta" id="openBillMeta">Belum ada open bill.</span>
+                  </div>
+                  <button type="button" id="refreshOpenBillsBtn" class="mini-btn">Refresh</button>
+                </div>
+
+                <div class="open-bill-list" id="openBillList">
+                  <div class="open-bill-empty">Belum ada open bill.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="../assets/js/penjualan.js"></script>
+</body>
+</html>
