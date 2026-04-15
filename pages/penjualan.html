@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../assets/css/penjualan.css" />
+  <link rel="stylesheet" href="../assets/css/penjualan.css?v=5" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -20,6 +20,7 @@
       <div class="topbar-meta">
         <span class="topbar-date" id="todayLabel">-</span>
         <span class="topbar-time" id="timeLabel">-</span>
+        <a href="admin.html" class="mini-btn" style="margin-top:6px; text-decoration:none; text-align:center;">Admin &amp; Laporan</a>
       </div>
     </section>
 
@@ -61,7 +62,7 @@
 
             <div class="footer-actions">
               <button type="button" id="clearBtn" class="action-btn danger">Clear</button>
-              <button type="button" id="saveBtn" class="action-btn primary">Simpan ke Supabase</button>
+              <button type="button" id="saveBtn" class="action-btn primary">Simpan</button>
             </div>
           </div>
         </div>
@@ -139,6 +140,30 @@
       </div>
     </section>
   </div>
-  <script src="../assets/js/penjualan.js"></script>
+  <div class="modal-overlay" id="billDetailOverlay" hidden>
+    <div class="modal-box" id="billDetailBox" role="dialog" aria-modal="true" aria-labelledby="billDetailName">
+      <div class="modal-head">
+        <div class="modal-head-info">
+          <h3 class="modal-title" id="billDetailName"></h3>
+          <p class="modal-subtitle" id="billDetailCode"></p>
+        </div>
+        <button type="button" class="modal-close" id="billDetailClose" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="billDetailBody"></div>
+      <div class="modal-foot">
+        <div class="modal-foot-total">
+          <span class="modal-total-label">Total Bayar</span>
+          <span class="modal-total-value" id="billDetailTotal"></span>
+        </div>
+        <div class="modal-foot-actions">
+          <button type="button" id="billAddOrderBtn" class="modal-action-btn secondary">+ Pesanan</button>
+          <button type="button" id="billPayBtn" class="modal-action-btn primary">Bayar</button>
+          <button type="button" id="billDeleteBtn" class="modal-action-btn danger">Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/js/penjualan.js?v=5"></script>
 </body>
 </html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoCo Coffee Corner - Admin &amp; Laporan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/admin.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="page">
+
+  <!-- ══════════════════════════════════════════
+       TOPBAR
+  ══════════════════════════════════════════ -->
+  <section class="topbar">
+    <div class="topbar-left">
+      <div class="brand-chip">CoCo Coffee Corner</div>
+      <h1>Admin &amp; Laporan</h1>
+    </div>
+    <div class="topbar-actions">
+      <a href="penjualan.html" class="nav-back-btn">
+        ← Kasir
+      </a>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════
+       PERIOD FILTER BAR
+  ══════════════════════════════════════════ -->
+  <div class="filter-bar">
+    <span class="filter-label">Periode:</span>
+    <div class="period-pills">
+      <button type="button" class="period-pill active" data-period="today">Hari Ini</button>
+      <button type="button" class="period-pill" data-period="week">Minggu Ini</button>
+      <button type="button" class="period-pill" data-period="month">Bulan Ini</button>
+      <button type="button" class="period-pill" data-period="all">Semua</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SECTION 1: DASHBOARD
+  ══════════════════════════════════════════ -->
+  <section class="admin-section" id="dashboardSection">
+    <div class="section-header">
+      <h2 class="section-title">Dashboard</h2>
+    </div>
+
+    <div class="dashboard-grid">
+      <div class="summary-card accent-card">
+        <span class="summary-label">Pendapatan</span>
+        <div class="summary-value revenue" id="statRevenue">
+          <span class="skeleton">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+        <span class="summary-card-icon">☕</span>
+      </div>
+
+      <div class="summary-card">
+        <span class="summary-label">Jumlah Transaksi</span>
+        <div class="summary-value" id="statOrders">
+          <span class="skeleton">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+        <span class="summary-card-icon">🧾</span>
+      </div>
+
+      <div class="summary-card">
+        <span class="summary-label">Rata-rata per Transaksi</span>
+        <div class="summary-value" id="statAvg">
+          <span class="skeleton">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+        <span class="summary-card-icon">📊</span>
+      </div>
+
+      <div class="summary-card">
+        <span class="summary-label">Item Terjual</span>
+        <div class="summary-value" id="statItems">
+          <span class="skeleton">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+        </div>
+        <span class="summary-card-icon">🛍</span>
+      </div>
+    </div>
+
+    <div class="error-state" id="dashboardError" style="display:none; margin-top:12px;"></div>
+  </section>
+
+  <!-- ══════════════════════════════════════════
+       SECTION 2: RIWAYAT TRANSAKSI
+  ══════════════════════════════════════════ -->
+  <section class="admin-section" id="transactionSection">
+    <div class="section-header">
+      <h2 class="section-title">Riwayat Transaksi</h2>
+      <span class="section-count" id="paidTxCount"></span>
+    </div>
+
+    <!-- Paid transactions -->
+    <div class="panel" style="margin-bottom: 16px;">
+      <div class="tx-subsection-header">
+        <span class="tx-subsection-title">Transaksi Lunas</span>
+        <span class="tx-status-badge paid">Lunas</span>
+      </div>
+      <div id="paidTxList">
+        <div class="loading-state">
+          <div class="spinner"></div> Memuat transaksi...
+        </div>
+      </div>
+    </div>
+
+    <!-- Open bills subsection -->
+    <div class="section-header" style="margin-top: 20px;">
+      <h2 class="section-title" style="font-size: 18px;">Open Bill</h2>
+      <span class="section-count" id="openTxCount"></span>
+    </div>
+
+    <div class="panel">
+      <div class="tx-subsection-header">
+        <span class="tx-subsection-title">Pesanan Belum Lunas</span>
+        <span class="tx-status-badge open">Open Bill</span>
+      </div>
+      <div id="openTxList">
+        <div class="loading-state">
+          <div class="spinner"></div> Memuat open bill...
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════
+       SECTION 3: MENU TERLARIS
+  ══════════════════════════════════════════ -->
+  <section class="admin-section" id="topMenuSection">
+    <div class="section-header">
+      <h2 class="section-title">Menu Terlaris</h2>
+    </div>
+
+    <div class="panel">
+      <div id="topMenuList">
+        <div class="loading-state">
+          <div class="spinner"></div> Memuat data menu...
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /.page -->
+
+<!-- ══════════════════════════════════════════
+     EXPORT CSV STICKY BUTTON
+══════════════════════════════════════════ -->
+<div class="export-sticky">
+  <button type="button" class="export-btn" id="exportBtn">
+    <span class="export-btn-icon">⬇</span>
+    Export CSV
+  </button>
+</div>
+
+<script src="../assets/js/admin.js"></script>
+</body>
+</html>

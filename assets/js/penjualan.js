@@ -57,6 +57,7 @@ let openBillsError = "";
 let messageTimer = null;
 let menuTapLockedUntil = 0;
 let menuTapDelayTimer = null;
+let currentEditBillId = null;
 
 function formatRupiah(value) {
   return new Intl.NumberFormat("id-ID", {
@@ -212,7 +213,7 @@ function renderOpenBills() {
   openBillList.innerHTML = openBills.map(item => `
     <div class="open-bill-item">
       <div class="open-bill-item-top">
-        <div class="open-bill-customer">${escapeHtml(item.customerName)}</div>
+        <button type="button" class="open-bill-customer open-bill-customer-btn" data-bill-id="${item.id}">${escapeHtml(item.customerName)}</button>
         <span class="open-bill-status">Open Bill</span>
       </div>
       <div class="open-bill-item-bottom">
@@ -248,7 +249,9 @@ function renderOpenBills() {
       grandTotal.textContent = formatRupiah(totalBayar);
 
       if (cart.length === 0) {
-        cartStatus.textContent = "Belum ada pesanan.";
+        cartStatus.textContent = currentEditBillId ? `Tambah pesanan untuk ${orderMeta.customerName.trim() || "open bill"}. Pilih menu.` : "Belum ada pesanan.";
+      } else if (currentEditBillId) {
+        cartStatus.textContent = `Tambah pesanan: ${orderMeta.customerName.trim()} (${totalItem} item baru).`;
       } else if (orderMeta.isOpenBill && orderMeta.customerName.trim()) {
         cartStatus.textContent = `Open bill: ${orderMeta.customerName.trim()}`;
       } else if (orderMeta.isOpenBill) {
@@ -258,6 +261,7 @@ function renderOpenBills() {
       }
 
       saveBtn.disabled = cart.length === 0 || !isSupabaseConfigured;
+      saveBtn.textContent = currentEditBillId ? "Tambah ke Bill" : orderMeta.isOpenBill ? "Simpan" : "Bayar";
     }
 
     function renderCart() {
@@ -375,18 +379,19 @@ function renderOpenBills() {
     }
 
 function clearCart() {
-  if (cart.length === 0) {
+  if (cart.length === 0 && !currentEditBillId) {
     showMessage("Belum ada transaksi untuk dikosongkan.", "info");
     return;
-      }
+  }
 
-      cart = [];
-      orderMeta = {
-        isOpenBill: false,
-        customerName: ""
-      };
-      persistOrderMeta();
-      renderBillMeta();
+  cart = [];
+  currentEditBillId = null;
+  orderMeta = {
+    isOpenBill: false,
+    customerName: ""
+  };
+  persistOrderMeta();
+  renderBillMeta();
   renderCart();
   showMessage("Transaksi berhasil di-clear.", "info");
 }
@@ -418,46 +423,77 @@ async function saveSales() {
   saveBtn.classList.add("loading");
 
   try {
-    const orderPayload = {
-      order_code: buildOrderCode(),
-      customer_name: orderMeta.isOpenBill ? orderMeta.customerName.trim() : null,
-      order_type: orderMeta.isOpenBill ? "open_bill" : "direct_sale",
-      order_status: orderMeta.isOpenBill ? "open" : "paid",
-      total_items: totalItems,
-      total_amount: totalAmount
-    };
+    let successMessage = "";
 
-    const { data: savedOrder, error: orderError } = await supabaseClient
-      .from(TABLES.orders)
-      .insert(orderPayload)
-      .select("id, order_code, customer_name, order_status")
-      .single();
+    if (currentEditBillId) {
+      const existingBill = openBills.find(b => b.id === currentEditBillId);
 
-    if (orderError) {
-      throw orderError;
+      const itemRows = cart.map(item => ({
+        order_id: currentEditBillId,
+        product_id: item.product_id ?? null,
+        product_name: item.product_name,
+        category: item.category,
+        price: item.price,
+        qty: item.qty,
+        subtotal: item.subtotal
+      }));
+
+      const { error: itemError } = await supabaseClient
+        .from(TABLES.orderItems)
+        .insert(itemRows);
+
+      if (itemError) throw itemError;
+
+      const newTotalItems = (existingBill?.totalItems || 0) + totalItems;
+      const newTotalAmount = (existingBill?.totalAmount || 0) + totalAmount;
+
+      const { error: updateError } = await supabaseClient
+        .from(TABLES.orders)
+        .update({ total_items: newTotalItems, total_amount: newTotalAmount })
+        .eq("id", currentEditBillId);
+
+      if (updateError) throw updateError;
+
+      successMessage = `Pesanan tambahan untuk ${orderMeta.customerName.trim() || "pelanggan"} berhasil disimpan.`;
+      currentEditBillId = null;
+    } else {
+      const orderPayload = {
+        order_code: buildOrderCode(),
+        customer_name: orderMeta.isOpenBill ? orderMeta.customerName.trim() : null,
+        order_type: orderMeta.isOpenBill ? "open_bill" : "direct_sale",
+        order_status: orderMeta.isOpenBill ? "open" : "paid",
+        total_items: totalItems,
+        total_amount: totalAmount
+      };
+
+      const { data: savedOrder, error: orderError } = await supabaseClient
+        .from(TABLES.orders)
+        .insert(orderPayload)
+        .select("id, order_code, customer_name, order_status")
+        .single();
+
+      if (orderError) throw orderError;
+
+      const itemRows = cart.map(item => ({
+        order_id: savedOrder.id,
+        product_id: item.product_id ?? null,
+        product_name: item.product_name,
+        category: item.category,
+        price: item.price,
+        qty: item.qty,
+        subtotal: item.subtotal
+      }));
+
+      const { error: itemError } = await supabaseClient
+        .from(TABLES.orderItems)
+        .insert(itemRows);
+
+      if (itemError) throw itemError;
+
+      successMessage = orderMeta.isOpenBill
+        ? `Open bill ${savedOrder.order_code} untuk ${orderMeta.customerName.trim()} berhasil disimpan.`
+        : `Transaksi ${savedOrder.order_code} berhasil disimpan.`;
     }
-
-    const itemRows = cart.map(item => ({
-      order_id: savedOrder.id,
-      product_id: item.product_id ?? null,
-      product_name: item.product_name,
-      category: item.category,
-      price: item.price,
-      qty: item.qty,
-      subtotal: item.subtotal
-    }));
-
-    const { error: itemError } = await supabaseClient
-      .from(TABLES.orderItems)
-      .insert(itemRows);
-
-    if (itemError) {
-      throw itemError;
-    }
-
-    const successMessage = orderMeta.isOpenBill
-      ? `Open bill ${savedOrder.order_code} untuk ${orderMeta.customerName.trim()} berhasil disimpan.`
-      : `Transaksi ${savedOrder.order_code} berhasil disimpan.`;
 
     cart = [];
     orderMeta = {
@@ -481,7 +517,6 @@ async function saveSales() {
 
     showMessage("Gagal simpan ke Supabase: " + errorMessage + hint, "error", false);
   } finally {
-    saveBtn.textContent = "Simpan ke Supabase";
     saveBtn.classList.remove("loading");
     updateSummary();
   }
@@ -662,6 +697,160 @@ function updateDateTimeLabels() {
         handleMenuTap(selectedMenu.id, menuGrid.querySelector(`[data-menu-id="${selectedMenu.id}"]`));
       }
     });
+
+async function loadBillToCart(billId) {
+  const bill = openBills.find(b => b.id === billId);
+  if (!bill) return;
+
+  currentEditBillId = billId;
+  cart = [];
+  orderMeta = {
+    isOpenBill: true,
+    customerName: bill.customerName === "Tanpa nama" ? "" : bill.customerName
+  };
+  persistOrderMeta();
+  closeBillDetailModal();
+  renderBillMeta();
+  renderCart();
+  showMessage(`Tambah pesanan untuk ${bill.customerName}. Pilih menu lalu klik "Tambah ke Bill".`, "info", false);
+  document.getElementById("menuGrid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function payBill(billId) {
+  const bill = openBills.find(b => b.id === billId);
+  if (!bill) return;
+
+  const btn = document.getElementById("billPayBtn");
+  btn.disabled = true;
+  btn.textContent = "Memproses...";
+
+  try {
+    const { error } = await supabaseClient
+      .from(TABLES.orders)
+      .update({ order_status: "paid" })
+      .eq("id", billId);
+
+    if (error) throw error;
+
+    closeBillDetailModal();
+    await loadOpenBills();
+    showMessage(`Bill ${bill.customerName} berhasil dibayar.`, "success", false);
+  } catch (err) {
+    showMessage("Gagal memproses pembayaran: " + err.message, "error", false);
+    btn.disabled = false;
+    btn.textContent = "Bayar";
+  }
+}
+
+async function deleteBill(billId) {
+  const bill = openBills.find(b => b.id === billId);
+  if (!bill) return;
+
+  if (!confirm(`Hapus bill "${bill.customerName}"? Tindakan ini tidak bisa dibatalkan.`)) return;
+
+  const btn = document.getElementById("billDeleteBtn");
+  btn.disabled = true;
+  btn.textContent = "Menghapus...";
+
+  try {
+    const { error: itemError } = await supabaseClient
+      .from(TABLES.orderItems)
+      .delete()
+      .eq("order_id", billId);
+
+    if (itemError) throw itemError;
+
+    const { error: orderError } = await supabaseClient
+      .from(TABLES.orders)
+      .delete()
+      .eq("id", billId);
+
+    if (orderError) throw orderError;
+
+    closeBillDetailModal();
+    await loadOpenBills();
+    showMessage(`Bill ${bill.customerName} berhasil dihapus.`, "info", false);
+  } catch (err) {
+    showMessage("Gagal menghapus bill: " + err.message, "error", false);
+    btn.disabled = false;
+    btn.textContent = "Hapus";
+  }
+}
+
+let activeBillId = null;
+
+async function openBillDetailModal(billId) {
+  const bill = openBills.find(b => b.id === billId);
+  if (!bill) return;
+
+  activeBillId = billId;
+
+  const overlay = document.getElementById("billDetailOverlay");
+  const billDetailName = document.getElementById("billDetailName");
+  const billDetailCode = document.getElementById("billDetailCode");
+  const billDetailBody = document.getElementById("billDetailBody");
+  const billDetailTotal = document.getElementById("billDetailTotal");
+
+  billDetailName.textContent = bill.customerName;
+  billDetailCode.textContent = bill.orderCode + " • " + bill.createdLabel;
+  billDetailTotal.textContent = formatRupiah(bill.totalAmount);
+  billDetailBody.innerHTML = '<div class="modal-loading">Memuat detail...</div>';
+  overlay.hidden = false;
+  document.body.style.overflow = "hidden";
+
+  try {
+    const { data, error } = await supabaseClient
+      .from(TABLES.orderItems)
+      .select("product_name, category, qty, price, subtotal")
+      .eq("order_id", billId)
+      .order("id", { ascending: true });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      billDetailBody.innerHTML = '<div class="modal-empty">Tidak ada item ditemukan.</div>';
+      return;
+    }
+
+    billDetailBody.innerHTML = data.map(item => `
+      <div class="modal-item">
+        <div class="modal-item-main">
+          <div class="modal-item-name">${escapeHtml(item.product_name)}</div>
+          <div class="modal-item-meta">${escapeHtml(item.category)} • ${formatRupiah(item.price)} / item</div>
+        </div>
+        <div class="modal-item-qty">×${item.qty}</div>
+        <div class="modal-item-subtotal">${formatRupiah(item.subtotal)}</div>
+      </div>
+    `).join("");
+  } catch (err) {
+    billDetailBody.innerHTML = `<div class="modal-empty">Gagal memuat detail: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function closeBillDetailModal() {
+  activeBillId = null;
+  document.getElementById("billDetailOverlay").hidden = true;
+  document.body.style.overflow = "";
+}
+
+openBillList.addEventListener("click", event => {
+  const target = event.target.closest("[data-bill-id]");
+  if (!target) return;
+  openBillDetailModal(target.dataset.billId);
+});
+
+document.getElementById("billDetailClose").addEventListener("click", closeBillDetailModal);
+document.getElementById("billAddOrderBtn").addEventListener("click", () => loadBillToCart(activeBillId));
+document.getElementById("billPayBtn").addEventListener("click", () => payBill(activeBillId));
+document.getElementById("billDeleteBtn").addEventListener("click", () => deleteBill(activeBillId));
+
+document.getElementById("billDetailOverlay").addEventListener("click", event => {
+  if (event.target === event.currentTarget) closeBillDetailModal();
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeBillDetailModal();
+});
 
 saveBtn.addEventListener("click", saveSales);
 clearBtn.addEventListener("click", clearCart);
