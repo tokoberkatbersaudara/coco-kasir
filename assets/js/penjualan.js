@@ -852,7 +852,246 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") closeBillDetailModal();
 });
 
-saveBtn.addEventListener("click", saveSales);
+let paymentMethod = "cash";
+let paymentTotalAmount = 0;
+
+function openPaymentModal() {
+  if (cart.length === 0) {
+    showMessage("Daftar penjualan masih kosong.", "error");
+    return;
+  }
+
+  paymentTotalAmount = cart.reduce((sum, item) => sum + item.subtotal, 0);
+  paymentMethod = "cash";
+
+  document.getElementById("payTotalValue").textContent = formatRupiah(paymentTotalAmount);
+  document.getElementById("paymentOrderInfo").textContent = `${cart.length} menu, ${cart.reduce((s, i) => s + i.qty, 0)} item`;
+
+  document.querySelectorAll(".pay-method-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.method === "cash");
+  });
+
+  document.getElementById("cashSection").hidden = false;
+  document.getElementById("qrisSection").hidden = true;
+  document.getElementById("cashInput").value = "";
+  updateCashChange();
+  renderQuickCashButtons();
+
+  document.getElementById("paymentOverlay").hidden = false;
+  document.body.style.overflow = "hidden";
+  document.getElementById("cashInput").focus();
+}
+
+function closePaymentModal() {
+  document.getElementById("paymentOverlay").hidden = true;
+  document.body.style.overflow = "";
+}
+
+function renderQuickCashButtons() {
+  const container = document.getElementById("quickCashBtns");
+  const rounded = Math.ceil(paymentTotalAmount / 10000) * 10000;
+  const suggestions = [...new Set([rounded, 50000, 100000, 150000, 200000])].filter(v => v >= paymentTotalAmount).sort((a, b) => a - b).slice(0, 4);
+
+  container.innerHTML = suggestions.map(v =>
+    `<button type="button" class="pay-quick-btn" data-cash="${v}">${formatRupiah(v)}</button>`
+  ).join("");
+}
+
+function updateCashChange() {
+  const cashInput = document.getElementById("cashInput");
+  const changeRow = document.querySelector(".pay-change-row");
+  const changeValue = document.getElementById("cashChange");
+  const processBtn = document.getElementById("processPayBtn");
+  const received = Number(cashInput.value) || 0;
+  const change = received - paymentTotalAmount;
+
+  if (received === 0) {
+    changeValue.textContent = "Rp 0";
+    changeRow.classList.remove("insufficient");
+    processBtn.disabled = true;
+  } else if (change < 0) {
+    changeValue.textContent = `Kurang ${formatRupiah(Math.abs(change))}`;
+    changeRow.classList.add("insufficient");
+    processBtn.disabled = true;
+  } else {
+    changeValue.textContent = formatRupiah(change);
+    changeRow.classList.remove("insufficient");
+    processBtn.disabled = false;
+  }
+}
+
+function selectPaymentMethod(method) {
+  paymentMethod = method;
+  document.querySelectorAll(".pay-method-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.method === method);
+  });
+
+  document.getElementById("cashSection").hidden = method !== "cash";
+  document.getElementById("qrisSection").hidden = method !== "qris";
+
+  const processBtn = document.getElementById("processPayBtn");
+  if (method === "qris") {
+    processBtn.disabled = false;
+  } else {
+    updateCashChange();
+  }
+}
+
+async function processPayment() {
+  const processBtn = document.getElementById("processPayBtn");
+  processBtn.disabled = true;
+  processBtn.textContent = "Memproses...";
+
+  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+  const totalAmount = paymentTotalAmount;
+  const cashReceived = paymentMethod === "cash" ? (Number(document.getElementById("cashInput").value) || 0) : null;
+  const cashChange = paymentMethod === "cash" ? cashReceived - totalAmount : null;
+
+  try {
+    const orderPayload = {
+      order_code: buildOrderCode(),
+      customer_name: null,
+      order_type: "direct_sale",
+      order_status: "paid",
+      total_items: totalItems,
+      total_amount: totalAmount,
+      payment_method: paymentMethod,
+      cash_received: cashReceived,
+      cash_change: cashChange
+    };
+
+    const { data: savedOrder, error: orderError } = await supabaseClient
+      .from(TABLES.orders)
+      .insert(orderPayload)
+      .select("id, order_code")
+      .single();
+
+    if (orderError) throw orderError;
+
+    const itemRows = cart.map(item => ({
+      order_id: savedOrder.id,
+      product_id: item.product_id ?? null,
+      product_name: item.product_name,
+      category: item.category,
+      price: item.price,
+      qty: item.qty,
+      subtotal: item.subtotal
+    }));
+
+    const { error: itemError } = await supabaseClient
+      .from(TABLES.orderItems)
+      .insert(itemRows);
+
+    if (itemError) throw itemError;
+
+    showReceipt(savedOrder.order_code, cart.slice(), totalAmount, paymentMethod, cashReceived, cashChange);
+
+    cart = [];
+    orderMeta = { isOpenBill: false, customerName: "" };
+    persistOrderMeta();
+    renderBillMeta();
+    renderCart();
+    closePaymentModal();
+    await loadOpenBills();
+  } catch (error) {
+    showMessage("Gagal memproses pembayaran: " + error.message, "error", false);
+    processBtn.disabled = false;
+  } finally {
+    processBtn.textContent = "Proses Bayar";
+  }
+}
+
+function showReceipt(orderCode, items, totalAmount, method, cashReceived, cashChange) {
+  const now = new Date();
+  const dateStr = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit", timeZone: "Asia/Makassar"
+  }).format(now) + " WITA";
+
+  const itemsHtml = items.map(item =>
+    `<div class="receipt-item">
+      <div>
+        <span class="receipt-item-name">${escapeHtml(item.product_name)}</span>
+        <span class="receipt-item-qty"> x${item.qty}</span>
+      </div>
+      <span class="receipt-item-sub">${formatRupiah(item.subtotal)}</span>
+    </div>`
+  ).join("");
+
+  let paymentHtml = `<span class="receipt-method-badge ${method}">${method === "cash" ? "Cash" : "QRIS"}</span>`;
+
+  let rowsHtml = `
+    <div class="receipt-row total">
+      <span class="receipt-row-label">Total</span>
+      <span class="receipt-row-value">${formatRupiah(totalAmount)}</span>
+    </div>`;
+
+  if (method === "cash" && cashReceived !== null) {
+    rowsHtml += `
+    <div class="receipt-row">
+      <span class="receipt-row-label">Tunai</span>
+      <span class="receipt-row-value">${formatRupiah(cashReceived)}</span>
+    </div>
+    <div class="receipt-row">
+      <span class="receipt-row-label">Kembalian</span>
+      <span class="receipt-row-value">${formatRupiah(cashChange)}</span>
+    </div>`;
+  }
+
+  document.getElementById("receiptContent").innerHTML = `
+    <div class="receipt-brand">CoCo Coffee Corner</div>
+    <h3 class="receipt-title">Pembayaran Berhasil</h3>
+    <div class="receipt-code">${escapeHtml(orderCode)}</div>
+    <div class="receipt-time">${escapeHtml(dateStr)}</div>
+    <hr class="receipt-divider" />
+    <div class="receipt-items">${itemsHtml}</div>
+    <hr class="receipt-divider" />
+    ${rowsHtml}
+    ${paymentHtml}
+    <div class="receipt-footer">Terima kasih telah berkunjung!</div>
+  `;
+
+  document.getElementById("receiptOverlay").hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeReceipt() {
+  document.getElementById("receiptOverlay").hidden = true;
+  document.body.style.overflow = "";
+}
+
+document.getElementById("payMethodGroup").addEventListener("click", event => {
+  const btn = event.target.closest("[data-method]");
+  if (!btn) return;
+  selectPaymentMethod(btn.dataset.method);
+});
+
+document.getElementById("cashInput").addEventListener("input", updateCashChange);
+
+document.getElementById("quickCashBtns").addEventListener("click", event => {
+  const btn = event.target.closest("[data-cash]");
+  if (!btn) return;
+  document.getElementById("cashInput").value = btn.dataset.cash;
+  updateCashChange();
+});
+
+document.getElementById("processPayBtn").addEventListener("click", processPayment);
+document.getElementById("paymentClose").addEventListener("click", closePaymentModal);
+document.getElementById("paymentOverlay").addEventListener("click", event => {
+  if (event.target === event.currentTarget) closePaymentModal();
+});
+document.getElementById("receiptDoneBtn").addEventListener("click", closeReceipt);
+document.getElementById("receiptOverlay").addEventListener("click", event => {
+  if (event.target === event.currentTarget) closeReceipt();
+});
+
+saveBtn.addEventListener("click", () => {
+  if (!orderMeta.isOpenBill && !currentEditBillId) {
+    openPaymentModal();
+  } else {
+    saveSales();
+  }
+});
 clearBtn.addEventListener("click", clearCart);
 refreshOpenBillsBtn.addEventListener("click", loadOpenBills);
 

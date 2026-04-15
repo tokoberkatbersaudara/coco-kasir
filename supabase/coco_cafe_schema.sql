@@ -21,6 +21,9 @@ create table if not exists public.coco_cafe_orders (
     check (order_status in ('paid', 'open', 'cancelled')),
   total_items integer not null default 0 check (total_items >= 0),
   total_amount numeric(12, 0) not null default 0 check (total_amount >= 0),
+  payment_method text check (payment_method in ('cash', 'qris')),
+  cash_received numeric(12, 0) check (cash_received is null or cash_received >= 0),
+  cash_change numeric(12, 0) check (cash_change is null or cash_change >= 0),
   notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

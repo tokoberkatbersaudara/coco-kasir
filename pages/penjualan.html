@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../assets/css/penjualan.css?v=5" />
+  <link rel="stylesheet" href="../assets/css/penjualan.css?v=6" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -164,6 +164,58 @@
     </div>
   </div>
 
-  <script src="../assets/js/penjualan.js?v=5"></script>
+  <div class="modal-overlay" id="paymentOverlay" hidden>
+    <div class="modal-box modal-box-payment" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div class="modal-head-info">
+          <h3 class="modal-title">Pembayaran</h3>
+          <p class="modal-subtitle" id="paymentOrderInfo"></p>
+        </div>
+        <button type="button" class="modal-close" id="paymentClose" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body pay-body">
+        <div class="pay-total-display">
+          <span class="pay-total-label">Total Bayar</span>
+          <span class="pay-total-value" id="payTotalValue"></span>
+        </div>
+
+        <div class="pay-section">
+          <label class="pay-label">Metode Pembayaran</label>
+          <div class="pay-method-group" id="payMethodGroup">
+            <button type="button" class="pay-method-btn active" data-method="cash">Cash</button>
+            <button type="button" class="pay-method-btn" data-method="qris">QRIS</button>
+          </div>
+        </div>
+
+        <div class="pay-section" id="cashSection">
+          <label class="pay-label" for="cashInput">Uang Diterima</label>
+          <input type="number" id="cashInput" class="pay-input" placeholder="0" min="0" inputmode="numeric" />
+          <div class="pay-change-row">
+            <span class="pay-change-label">Kembalian</span>
+            <span class="pay-change-value" id="cashChange">Rp 0</span>
+          </div>
+          <div class="pay-quick-cash" id="quickCashBtns"></div>
+        </div>
+
+        <div class="pay-section" id="qrisSection" hidden>
+          <div class="pay-qris-info">Arahkan pelanggan untuk scan QRIS. Konfirmasi setelah pembayaran diterima.</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="processPayBtn" class="modal-action-btn primary" style="flex:1; min-height:50px; font-size:15px;" disabled>Proses Bayar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="receiptOverlay" hidden>
+    <div class="modal-box modal-box-receipt" role="dialog" aria-modal="true">
+      <div class="receipt-content" id="receiptContent"></div>
+      <div class="modal-foot">
+        <button type="button" id="receiptDoneBtn" class="modal-action-btn primary" style="flex:1; min-height:50px; font-size:15px;">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/js/penjualan.js?v=6"></script>
 </body>
 </html>
